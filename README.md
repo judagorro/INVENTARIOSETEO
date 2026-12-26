@@ -5,7 +5,8 @@ App separada de la web de El Seteo. No está conectada a `elseteo-web/` ni a `el
 ## Qué hace
 
 - **Escanear:** la cámara lee el código de barras. Si el producto existe, abre su hoja. Si no, crea el producto con ese código. También se puede escribir el número a mano.
-- **Productos y stock:** lista por categoría (Bebida, Comida, Merch, Otro), con búsqueda. Los productos sin código se manejan desde aquí.
+- **Productos y stock:** cuadros por categoría (Bebida, Comida, Merch, Otro), cada uno con icono, precio y stock como **23/30** (lo que queda / lo que ingresó en total). Tocar un cuadro abre el panel con Vender, Editar stock y Editar producto. Hay búsqueda, y los productos sin código se manejan igual desde aquí.
+- **Datos de prueba:** botones para cargar 9 productos de ejemplo y borrarlos sin tocar los reales.
 - **Vender:** el botón abre un resumen (cantidad, total, cuánto queda) y solo registra al tocar "Confirmar venta". No deja vender más de lo que hay en stock.
 - **Entrada y conteo:** entrada suma stock. Conteo fija el stock al número que cuentas y registra la diferencia.
 - **Contabilidad:** tarjetas de ventas de hoy, unidades, ventas vigentes y total. Debajo, todos los movimientos con su fecha, producto y monto.
