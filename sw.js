@@ -1,7 +1,7 @@
 // Inventario: deja la app abierta sin internet. Siempre intenta la red primero
 // y, si no hay, usa la copia guardada.
 const CACHE = 'inventario-v1';
-const ASSETS = ['./', './index.html', './manifest.webmanifest', './vendor/zxing.min.js'];
+const ASSETS = ['./', './index.html', './manifest.webmanifest', './vendor/zxing.min.js', './img/logo-orange.png', './img/icon.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)));
