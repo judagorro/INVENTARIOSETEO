@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Inventario">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f0f10">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Inventario · El Seteo</title>
+<style>
+  :root { --bg:#0f0f10; --card:#1a1a1d; --line:#2a2a2e; --txt:#f3f3f5; --mute:#9a9aa3; --acc:#f2c14e; --ok:#4cc38a; --warn:#ff9f43; --bad:#ff5c5c; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; background:var(--bg); color:var(--txt); font:16px/1.4 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color:transparent; }
+  body { min-height:100dvh; padding-bottom:calc(72px + env(safe-area-inset-bottom)); }
+  h1 { font-size:20px; margin:0; } h2 { font-size:20px; margin:4px 0 8px; } h3 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--mute); margin:18px 0 6px; }
+  .top { position:sticky; top:0; z-index:5; display:flex; justify-content:space-between; align-items:center; padding:calc(12px + env(safe-area-inset-top)) 16px 12px; background:rgba(15,15,16,.92); backdrop-filter:blur(8px); border-bottom:1px solid var(--line); }
+  .top small { color:var(--mute); }
+  main { padding:12px 14px; }
+  .view { display:none; } .view.active { display:block; }
+  .row { display:flex; gap:8px; margin:8px 0; flex-wrap:wrap; }
+  .row > * { flex:1; }
+  input, select { width:100%; padding:12px; border-radius:12px; border:1px solid var(--line); background:var(--card); color:var(--txt); font:inherit; }
+  label { display:block; font-size:13px; color:var(--mute); margin:10px 0 0; }
+  label input, label select { margin-top:4px; color:var(--txt); font-size:16px; }
+  button, .btn { appearance:none; border:1px solid var(--line); background:var(--card); color:var(--txt); padding:12px 14px; border-radius:12px; font:inherit; font-weight:600; cursor:pointer; text-align:center; display:inline-block; }
+  button:disabled { opacity:.4; }
+  button.primary { background:var(--acc); color:#111; border-color:var(--acc); }
+  button.danger { background:transparent; color:var(--bad); border-color:var(--bad); }
+  button.big { padding:18px 10px; font-size:17px; border-radius:16px; }
+  button.link { background:none; border:none; color:var(--mute); width:100%; margin-top:10px; }
+  .hint { color:var(--mute); font-size:14px; margin:8px 2px; }
+  .meta { color:var(--mute); font-size:14px; margin:4px 0; }
+  .warn { color:var(--warn); } .name { font-size:18px; font-weight:700; margin:0; }
+
+  /* Escáner */
+  .cam { position:relative; background:#000; border-radius:16px; overflow:hidden; aspect-ratio:4/3; border:1px solid var(--line); }
+  .cam video { width:100%; height:100%; object-fit:cover; display:block; }
+  .cam .frame { position:absolute; inset:18% 12%; border:2px solid var(--acc); border-radius:12px; box-shadow:0 0 0 999px rgba(0,0,0,.35); pointer-events:none; }
+
+  /* Lista de stock */
+  .item { width:100%; display:grid; grid-template-columns:1fr auto; gap:2px 10px; text-align:left; padding:12px 14px; margin-bottom:6px; }
+  .item-name { font-weight:600; } .item-meta { grid-column:1; color:var(--mute); font-size:13px; }
+  .item small { color:var(--mute); }
+  .stock { grid-row:1 / span 2; grid-column:2; align-self:center; min-width:44px; text-align:center; font-weight:800; font-size:18px; padding:6px 8px; border-radius:10px; background:#23262b; }
+  .stock.low { color:var(--warn); } .stock.zero { color:var(--bad); }
+
+  /* Contabilidad */
+  .kpis { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .kpi { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px; }
+  .kpi span { display:block; color:var(--mute); font-size:12px; text-transform:uppercase; letter-spacing:.05em; }
+  .kpi b { font-size:20px; }
+  .led { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:10px 12px; margin-bottom:8px; }
+  .led.rev { opacity:.55; }
+  .led.rev b.nm { text-decoration:line-through; }
+  .led-top { display:flex; justify-content:space-between; gap:8px; font-size:13px; color:var(--mute); }
+  .led-top b { color:var(--txt); font-size:15px; }
+  .led-mid { margin:4px 0 6px; font-size:14px; }
+  .badge { display:inline-block; font-size:11px; padding:2px 7px; border-radius:99px; border:1px solid var(--line); color:var(--mute); margin-left:4px; }
+  .badge.mark { color:var(--warn); border-color:var(--warn); } .badge.rev { color:var(--bad); border-color:var(--bad); }
+  .led-act { display:flex; gap:6px; } .led-act button { padding:7px 10px; font-size:13px; }
+
+  /* Hoja modal */
+  .modal { position:fixed; inset:0; background:rgba(0,0,0,.6); display:flex; align-items:flex-end; justify-content:center; z-index:20; }
+  .modal.hidden { display:none; }
+  .sheet { width:100%; max-width:520px; max-height:92dvh; overflow:auto; background:#16161a; border-top-left-radius:22px; border-top-right-radius:22px; padding:18px 16px calc(20px + env(safe-area-inset-bottom)); border-top:1px solid var(--line); }
+  .sh-head .cat { color:var(--acc); font-size:12px; text-transform:uppercase; letter-spacing:.08em; }
+  .bignum { text-align:center; margin:14px 0; padding:14px; border-radius:16px; background:var(--card); }
+  .bignum span { font-size:44px; font-weight:800; display:block; line-height:1; } .bignum small { color:var(--mute); }
+  .bignum.low span { color:var(--warn); } .bignum.zero span { color:var(--bad); }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px; }
+  .qty { display:grid; grid-template-columns:64px 1fr 64px; gap:8px; margin:8px 0; }
+  .qty input { text-align:center; font-size:26px; font-weight:700; }
+  .qty button { font-size:26px; padding:10px 0; }
+  .qlabel { margin-top:12px; }
+  .summary { background:var(--card); border-radius:14px; padding:12px; margin-top:10px; font-size:15px; min-height:44px; }
+  .form select { margin-top:4px; }
+
+  .tabs { position:fixed; left:0; right:0; bottom:0; z-index:10; display:grid; grid-template-columns:repeat(3,1fr); background:rgba(15,15,16,.96); border-top:1px solid var(--line); padding:6px 6px calc(6px + env(safe-area-inset-bottom)); }
+  .tabs button { background:none; border:none; color:var(--mute); padding:8px 4px; font-size:13px; font-weight:600; }
+  .tabs button.on { color:var(--acc); }
+
+  #toast { position:fixed; left:50%; bottom:calc(84px + env(safe-area-inset-bottom)); transform:translate(-50%,20px); opacity:0; background:#eee; color:#111; padding:10px 16px; border-radius:12px; font-weight:600; transition:.2s; pointer-events:none; max-width:90vw; z-index:30; }
+  #toast.on { opacity:1; transform:translate(-50%,0); }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Inventario</h1>
+  <small>Prototipo · datos en este celular</small>
+</header>
+
+<main>
+  <!-- ESCANEAR -->
+  <section id="v-scan" class="view active">
+    <div class="cam"><video id="video" playsinline muted></video><div class="frame"></div></div>
+    <div class="row"><button class="primary" id="btn-cam" data-act="cam">Activar cámara</button></div>
+    <p class="hint" id="cam-msg">Apunta al código de barras. Si la cámara no sirve, escribe el número abajo.</p>
+    <form id="manual" class="row">
+      <input id="code-input" inputmode="numeric" placeholder="Número del código de barras" autocomplete="off">
+      <button type="submit">Buscar</button>
+    </form>
+  </section>
+
+  <!-- STOCK -->
+  <section id="v-stock" class="view">
+    <div class="row">
+      <input id="search" placeholder="Buscar producto o código" autocomplete="off">
+      <button class="primary" data-act="new">+ Nuevo</button>
+    </div>
+    <div id="stock-list"></div>
+  </section>
+
+  <!-- CONTABILIDAD -->
+  <section id="v-cont" class="view">
+    <div id="kpis" class="kpis"></div>
+    <div class="row">
+      <button data-act="csv">Exportar CSV</button>
+      <button data-act="backup">Respaldo</button>
+      <label class="btn">Restaurar<input type="file" id="file" accept="application/json" hidden></label>
+    </div>
+    <h3>Movimientos</h3>
+    <div id="ledger"></div>
+  </section>
+</main>
+
+<nav class="tabs">
+  <button data-view="scan" class="on">Escanear</button>
+  <button data-view="stock">Productos y stock</button>
+  <button data-view="cont">Contabilidad</button>
+</nav>
+
+<div id="modal" class="modal hidden"><div class="sheet" id="sheet-body"></div></div>
+<div id="toast" role="status"></div>
+
+<!-- Lector de códigos de barras (ZXing, MIT), guardado aquí para que funcione sin internet -->
+<script src="vendor/zxing.min.js"></script>
+<script>
+(() => {
+  'use strict';
+  const KEY = 'inventario.v1';
+  const CATS = ['Bebida', 'Comida', 'Merch', 'Otro'];
+  const TIPO = { venta: 'Venta', entrada: 'Entrada', ajuste: 'Conteo', anulacion: 'Reversa' };
+  const LOW = 3;
+  const MONEY = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+  // ---------- Datos ----------
+  // products: {id, name, category, price, cost, barcode, creado}
+  // movs (solo se agregan, nunca se editan ni borran): {id, ts, pid, tipo, qty, delta, monto, precio, ref, nota, marcada}
+  // El stock de cada producto es la suma de delta de sus movimientos.
+  function load() {
+    try {
+      const d = JSON.parse(localStorage.getItem(KEY));
+      if (d && Array.isArray(d.products) && Array.isArray(d.movs)) return d;
+    } catch (e) { /* datos dañados: se empieza vacío */ }
+    return { products: [], movs: [] };
+  }
+  let db = load();
+  function save() { localStorage.setItem(KEY, JSON.stringify(db)); }
+  function prod(id) { return db.products.find(p => p.id === id); }
+  function byCode(code) { return db.products.find(p => p.barcode && p.barcode === code); }
+  function stockOf(pid) { return db.movs.filter(m => m.pid === pid).reduce((s, m) => s + m.delta, 0); }
+  function origOf(m) { return m.ref ? db.movs.find(x => x.id === m.ref) : null; }
+  function isReversed(id) { return db.movs.some(x => x.ref === id); }
+  function addMov(m) { db.movs.push({ id: uid(), ts: Date.now(), ...m }); save(); }
+  function fmtDate(ts) { return new Date(ts).toLocaleString('es-CO', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }); }
+  function parseMoney(s) { const d = String(s ?? '').replace(/\D/g, ''); return d === '' ? null : parseInt(d, 10); }
+
+  // ---------- Utilidades ----------
+  let toastT;
+  function toast(msg) {
+    const t = $('#toast'); t.textContent = msg; t.classList.add('on');
+    clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2200);
+  }
+  function download(name, text, type) {
+    const url = URL.createObjectURL(new Blob([text], { type }));
+    const a = document.createElement('a'); a.href = url; a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1000);
+  }
+  function stamp() { return new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-'); }
+
+  // ---------- Vistas ----------
+  function showView(name) {
+    document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'v-' + name));
+    document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.view === name));
+    if (name !== 'scan') stopCam();
+    if (name === 'stock') renderStock();
+    if (name === 'cont') renderCont();
+  }
+
+  function renderStock() {
+    const q = $('#search').value.trim().toLowerCase();
+    const list = db.products
+      .filter(p => !q || (p.name + ' ' + (p.barcode || '') + ' ' + p.category).toLowerCase().includes(q))
+      .sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name));
+    if (!list.length) {
+      $('#stock-list').innerHTML = '<p class="hint">' + (db.products.length ? 'Ningún producto coincide.' : 'Todavía no hay productos. Toca “+ Nuevo” o escanea un código.') + '</p>';
+      return;
+    }
+    let html = '', cat = '';
+    for (const p of list) {
+      if (p.category !== cat) { cat = p.category; html += `<h3>${esc(cat)}</h3>`; }
+      const s = stockOf(p.id);
+      html += `<button class="item" data-act="open" data-id="${p.id}">
+        <span class="item-name">${esc(p.name)}</span>
+        <span class="item-meta">${MONEY.format(p.price)} · ${p.barcode ? '<small>' + esc(p.barcode) + '</small>' : 'sin código'}</span>
+        <span class="stock ${s <= 0 ? 'zero' : s <= LOW ? 'low' : ''}">${s}</span></button>`;
+    }
+    $('#stock-list').innerHTML = html;
+  }
+
+  function renderCont() {
+    const d0 = new Date(); d0.setHours(0, 0, 0, 0); const ds = d0.getTime();
+    const saleLike = m => m.tipo === 'venta' || (m.tipo === 'anulacion' && origOf(m)?.tipo === 'venta');
+    const hoy = db.movs.filter(m => m.ts >= ds);
+    const ventasHoy = hoy.reduce((s, m) => s + m.monto, 0);
+    const unidHoy = hoy.filter(saleLike).reduce((s, m) => s + (m.tipo === 'venta' ? m.qty : -m.qty), 0);
+    const ingresos = db.movs.reduce((s, m) => s + m.monto, 0);
+    const nVentas = db.movs.filter(m => m.tipo === 'venta' && !isReversed(m.id)).length;
+    $('#kpis').innerHTML = `
+      <div class="kpi"><span>Hoy, en plata</span><b>${MONEY.format(ventasHoy)}</b></div>
+      <div class="kpi"><span>Hoy, unidades</span><b>${unidHoy}</b></div>
+      <div class="kpi"><span>Ventas vigentes</span><b>${nVentas}</b></div>
+      <div class="kpi"><span>Total acumulado</span><b>${MONEY.format(ingresos)}</b></div>`;
+
+    const rows = [...db.movs].sort((a, b) => b.ts - a.ts).slice(0, 300).map(m => {
+      const p = prod(m.pid); const rev = isReversed(m.id); const isRev = m.tipo === 'anulacion';
+      const badges = (isRev ? '<span class="badge rev">reversa</span>' : '') + (rev ? '<span class="badge rev">anulado</span>' : '') + (m.marcada ? '<span class="badge mark">marcado</span>' : '');
+      const actions = (!isRev && !rev)
+        ? `<button data-act="mark" data-id="${m.id}">${m.marcada ? 'Quitar marca' : 'Marcar error'}</button><button class="danger" data-act="rev-ask" data-id="${m.id}">Revertir</button>`
+        : '';
+      return `<div class="led ${rev ? 'rev' : ''}">
+        <div class="led-top"><span>${fmtDate(m.ts)}</span><b class="nm">${esc(p ? p.name : '(producto borrado)')}</b></div>
+        <div class="led-mid">${TIPO[m.tipo]} · ${m.delta > 0 ? '+' : ''}${m.delta} u. · <b>${MONEY.format(m.monto)}</b>${badges}${m.nota ? '<br><small class="meta">' + esc(m.nota) + '</small>' : ''}</div>
+        ${actions ? `<div class="led-act">${actions}</div>` : ''}
+      </div>`;
+    }).join('');
+    $('#ledger').innerHTML = rows || '<p class="hint">Todavía no hay movimientos.</p>';
+  }
+
+  // ---------- Hoja modal ----------
+  let modalOpen = false, formMode = null, formId = null, pendingRestore = null;
+  function openSheet(html) { $('#sheet-body').innerHTML = html; $('#modal').classList.remove('hidden'); modalOpen = true; }
+  function closeSheet() { $('#modal').classList.add('hidden'); $('#sheet-body').innerHTML = ''; modalOpen = false; formMode = null; }
+
+  function openProd(id) {
+    const p = prod(id); if (!p) return closeSheet();
+    const s = stockOf(p.id);
+    openSheet(`
+      <div class="sh-head"><span class="cat">${esc(p.category)}</span><h2>${esc(p.name)}</h2>
+      <p class="meta">${MONEY.format(p.price)} c/u · ${p.barcode ? 'Código ' + esc(p.barcode) : 'Sin código de barras'}</p></div>
+      <div class="bignum ${s <= 0 ? 'zero' : s <= LOW ? 'low' : ''}"><span>${s}</span><small>en stock</small></div>
+      <div class="grid2">
+        <button class="big primary" data-act="f-venta" data-id="${p.id}">Vender</button>
+        <button class="big" data-act="f-entrada" data-id="${p.id}">Entrada</button>
+        <button class="big" data-act="f-ajuste" data-id="${p.id}">Hacer conteo</button>
+        <button class="big" data-act="f-edit" data-id="${p.id}">Editar</button>
+      </div>
+      <button class="link" data-act="close">Cerrar</button>`);
+  }
+
+  function qtyBlock(value, min, label) {
+    return `<label class="qlabel">${label}</label>
+      <div class="qty"><button type="button" data-act="step" data-d="-1">−</button>
+      <input id="qty" type="number" inputmode="numeric" value="${value}" data-min="${min}">
+      <button type="button" data-act="step" data-d="1">+</button></div>`;
+  }
+  function readQty() { const v = parseInt($('#qty')?.value, 10); return isNaN(v) ? -1 : v; }
+
+  function fMove(mode, id) {
+    const p = prod(id); if (!p) return closeSheet();
+    formMode = mode; formId = id;
+    const s = stockOf(id);
+    const cfg = {
+      venta: { t: 'Vender', btn: 'Confirmar venta', q: 1, min: 1, label: 'Cantidad a vender' },
+      entrada: { t: 'Entrada de stock', btn: 'Confirmar entrada', q: 1, min: 1, label: 'Cantidad que entra' },
+      ajuste: { t: 'Conteo', btn: 'Guardar conteo', q: s, min: 0, label: 'Cantidad contada' },
+    }[mode];
+    openSheet(`
+      <h2>${cfg.t}</h2>
+      <p class="name">${esc(p.name)}</p>
+      <p class="meta">Stock actual: ${s}${mode === 'venta' ? ' · ' + MONEY.format(p.price) + ' c/u' : ''}</p>
+      ${mode === 'ajuste' ? '<p class="meta">Cuenta lo que hay físicamente y escribe ese número.</p>' : ''}
+      ${qtyBlock(cfg.q, cfg.min, cfg.label)}
+      <div class="summary" id="sum"></div>
+      <div class="grid2">
+        <button class="big" data-act="open" data-id="${id}">Cancelar</button>
+        <button class="big primary" id="confirm" data-act="do-move">${cfg.btn}</button>
+      </div>`);
+    updSum();
+  }
+
+  function updSum() {
+    const el = $('#sum'); if (!el || !formMode) return;
+    const p = prod(formId), s = stockOf(formId), q = readQty();
+    let html, ok;
+    if (formMode === 'venta') {
+      ok = q >= 1 && q <= s;
+      html = (q >= 1 ? `${q} × ${MONEY.format(p.price)} = <b>${MONEY.format(p.price * q)}</b>` : 'Cantidad inválida') +
+        `<br>Quedan después: <b>${s - q}</b>` + (q > s ? `<br><span class="warn">No hay tanto stock (quedan ${s}).</span>` : '');
+    } else if (formMode === 'entrada') {
+      ok = q >= 1; html = `Quedarán <b>${s + q}</b> en stock`;
+    } else {
+      ok = q >= 0; html = `Contado: ${q} · En sistema: ${s} · Diferencia: <b>${q - s > 0 ? '+' : ''}${q - s}</b>`;
+    }
+    el.innerHTML = html;
+    const btn = $('#confirm'); if (btn) btn.disabled = !ok;
+  }
+
+  function doMove() {
+    const id = formId, p = prod(id), s = stockOf(id), q = readQty();
+    if (formMode === 'venta') {
+      if (!(q >= 1) || q > s) return toast(`Solo quedan ${s} en stock`);
+      addMov({ pid: id, tipo: 'venta', qty: q, delta: -q, monto: p.price * q, precio: p.price });
+      toast(`Venta registrada: ${q} × ${p.name}`);
+    } else if (formMode === 'entrada') {
+      if (!(q >= 1)) return toast('Cantidad inválida');
+      addMov({ pid: id, tipo: 'entrada', qty: q, delta: q, monto: 0 });
+      toast(`Entrada: +${q} ${p.name}`);
+    } else {
+      if (q < 0) return toast('Cantidad inválida');
+      const diff = q - s;
+      if (diff !== 0) addMov({ pid: id, tipo: 'ajuste', qty: Math.abs(diff), delta: diff, monto: 0, nota: `Conteo: ${q} (antes ${s})` });
+      toast(diff ? `Conteo guardado: ${p.name} = ${q}` : 'Sin diferencia con el sistema');
+    }
+    openProd(id);
+    if ($('#v-stock').classList.contains('active')) renderStock();
+  }
+
+  function fProd(id, prefillBarcode) {
+    const p = id ? prod(id) : { name: '', category: 'Bebida', price: '', cost: '', barcode: prefillBarcode || '' };
+    if (id && !p) return closeSheet();
+    const isNew = !id;
+    openSheet(`
+      <h2>${isNew ? 'Nuevo producto' : 'Editar producto'}</h2>
+      ${isNew && prefillBarcode ? `<p class="meta">Código nuevo: <b>${esc(prefillBarcode)}</b></p>` : ''}
+      <form id="pform" class="form" data-id="${id || ''}">
+        <label>Nombre<input name="name" required value="${esc(p.name)}" placeholder="Ej: Agua 600 ml"></label>
+        <label>Categoría<select name="category">${CATS.map(c => `<option ${c === p.category ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
+        <label>Precio de venta (COP)<input name="price" inputmode="numeric" value="${p.price ?? ''}" placeholder="3000"></label>
+        <label>Costo, opcional (COP)<input name="cost" inputmode="numeric" value="${p.cost ?? ''}"></label>
+        <label>Código de barras (déjalo vacío si no tiene)<input name="barcode" inputmode="numeric" value="${esc(p.barcode || '')}"></label>
+        ${isNew ? '<label>Stock inicial<input name="stock" inputmode="numeric" value="0"></label>' : ''}
+        <div class="grid2">
+          <button type="button" class="big" data-act="${isNew ? 'close' : 'open'}" data-id="${id || ''}">Cancelar</button>
+          <button type="submit" class="big primary">Guardar</button>
+        </div>
+      </form>`);
+  }
+
+  function saveProd(form) {
+    const fd = new FormData(form);
+    const id = form.dataset.id;
+    const name = String(fd.get('name') || '').trim();
+    const price = parseMoney(fd.get('price'));
+    const cost = parseMoney(fd.get('cost')) ?? 0;
+    const barcode = String(fd.get('barcode') || '').replace(/\s/g, '');
+    const category = String(fd.get('category') || 'Otro');
+    if (!name) return toast('Ponle nombre al producto');
+    if (price === null) return toast('Revisa el precio de venta');
+    if (barcode && db.products.some(p => p.barcode === barcode && p.id !== id)) return toast('Ese código ya es de otro producto');
+    if (id) {
+      const p = prod(id); Object.assign(p, { name, category, price, cost, barcode: barcode || null });
+      save(); toast('Producto actualizado'); return openProd(id);
+    }
+    const stock = parseMoney(fd.get('stock')) ?? 0;
+    const p = { id: uid(), name, category, price, cost, barcode: barcode || null, creado: Date.now() };
+    db.products.push(p);
+    if (stock > 0) addMov({ pid: p.id, tipo: 'entrada', qty: stock, delta: stock, monto: 0, nota: 'Inventario inicial' });
+    save(); toast('Producto creado'); openProd(p.id); renderStock();
+  }
+
+  function revAsk(movId) {
+    const m = db.movs.find(x => x.id === movId); if (!m) return;
+    const p = prod(m.pid);
+    const desc = m.tipo === 'venta'
+      ? `Vuelven ${m.qty} u. al stock y se quitan ${MONEY.format(m.monto)} de la contabilidad.`
+      : m.tipo === 'entrada' ? `Se restan ${m.qty} u. del stock.`
+      : `Se deshace el conteo (${m.delta > 0 ? '+' : ''}${m.delta} u.).`;
+    openSheet(`
+      <h2>Revertir ${m.tipo === 'venta' ? 'venta' : 'movimiento'}</h2>
+      <p class="name">${esc(p ? p.name : '')}</p>
+      <p class="meta">${fmtDate(m.ts)}</p>
+      <p>${desc}</p>
+      <p class="meta">El registro original se queda visible, marcado como anulado. No se borra nada.</p>
+      <div class="grid2">
+        <button class="big" data-act="close">Cancelar</button>
+        <button class="big danger" data-act="rev-do" data-id="${m.id}">Sí, revertir</button>
+      </div>`);
+  }
+
+  function revDo(movId) {
+    const m = db.movs.find(x => x.id === movId);
+    if (!m || m.tipo === 'anulacion' || isReversed(m.id)) { closeSheet(); return toast('Este movimiento ya está revertido'); }
+    addMov({ pid: m.pid, tipo: 'anulacion', qty: m.qty, delta: -m.delta, monto: -m.monto, ref: m.id, nota: 'Reversa de ' + (TIPO[m.tipo] || '').toLowerCase() });
+    closeSheet(); renderCont(); toast('Revertido. El original queda visible.');
+  }
+
+  function marcar(movId) {
+    const m = db.movs.find(x => x.id === movId); if (!m) return;
+    m.marcada = !m.marcada; save(); renderCont();
+    toast(m.marcada ? 'Marcado como error. Si de verdad fue error, toca Revertir.' : 'Marca quitada');
+  }
+
+  // ---------- Escáner ----------
+  let scanner = null, lastCode = '', lastAt = 0;
+  async function startCam() {
+    if (!window.ZXing) { $('#cam-msg').textContent = 'No cargó el lector de códigos (sin internet). Escribe el número abajo.'; return; }
+    try {
+      scanner = new ZXing.BrowserMultiFormatReader();
+      $('#btn-cam').textContent = 'Detener cámara';
+      await scanner.decodeFromConstraints({ video: { facingMode: { ideal: 'environment' } } }, $('#video'), (res) => {
+        if (res && !modalOpen) onCode(res.getText());
+      });
+      $('#cam-msg').textContent = 'Cámara activa. Apunta al código de barras.';
+    } catch (e) {
+      stopCam();
+      $('#cam-msg').textContent = 'No pude abrir la cámara (' + (e.name || e.message) + '). Revisa que diste permiso y que la página esté en HTTPS. Mientras tanto, escribe el número abajo.';
+    }
+  }
+  function stopCam() {
+    if (scanner) { try { scanner.reset(); } catch (e) { /* ya estaba parada */ } scanner = null; }
+    const b = $('#btn-cam'); if (b) b.textContent = 'Activar cámara';
+  }
+  function onCode(code, manual) {
+    const now = Date.now();
+    if (!manual && code === lastCode && now - lastAt < 2000) return;
+    lastCode = code; lastAt = now;
+    if (navigator.vibrate) navigator.vibrate(60);
+    const p = byCode(code);
+    if (p) openProd(p.id);
+    else { toast('Código nuevo: crea el producto'); fProd(null, code); }
+  }
+
+  // ---------- Respaldo ----------
+  function csvCell(v) { return `"${String(v ?? '').replace(/"/g, '""')}"`; }
+  function exportCSV() {
+    const head = ['fecha', 'producto', 'categoria', 'tipo', 'delta_unidades', 'precio_unitario', 'monto', 'referencia', 'marcado', 'anulado'];
+    const lines = [head.join(',')];
+    for (const m of [...db.movs].sort((a, b) => a.ts - b.ts)) {
+      const p = prod(m.pid) || {};
+      lines.push([fmtDate(m.ts), p.name, p.category, TIPO[m.tipo], m.delta, m.precio ?? '', m.monto, m.ref || '', m.marcada ? 'sí' : '', isReversed(m.id) ? 'sí' : ''].map(csvCell).join(','));
+    }
+    download(`inventario-contabilidad-${stamp()}.csv`, '\ufeff' + lines.join('\n'), 'text/csv;charset=utf-8');
+  }
+  function exportBackup() {
+    download(`inventario-respaldo-${stamp()}.json`, JSON.stringify(db, null, 2), 'application/json');
+    toast('Respaldo descargado. Guárdalo fuera del celular.');
+  }
+  function askRestore(data) {
+    pendingRestore = data;
+    openSheet(`
+      <h2>Restaurar respaldo</h2>
+      <p>Esto <b>reemplaza</b> lo que hay ahora en el celular (${db.products.length} productos, ${db.movs.length} movimientos) por el respaldo (${data.products.length} productos, ${data.movs.length} movimientos).</p>
+      <div class="grid2">
+        <button class="big" data-act="close">Cancelar</button>
+        <button class="big danger" data-act="restore-do">Sí, reemplazar</button>
+      </div>`);
+  }
+
+  // ---------- Eventos ----------
+  document.addEventListener('click', e => {
+    if (e.target.id === 'modal') return closeSheet(); // tocar el fondo oscuro cierra la hoja
+    const tab = e.target.closest('.tabs button');
+    if (tab) return showView(tab.dataset.view);
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    const id = b.dataset.id;
+    switch (b.dataset.act) {
+      case 'open': return id ? openProd(id) : closeSheet();
+      case 'close': return closeSheet();
+      case 'f-venta': return fMove('venta', id);
+      case 'f-entrada': return fMove('entrada', id);
+      case 'f-ajuste': return fMove('ajuste', id);
+      case 'f-edit': return fProd(id);
+      case 'new': return fProd(null);
+      case 'step': {
+        const el = $('#qty'); const min = +el.dataset.min;
+        el.value = Math.max(min, (parseInt(el.value, 10) || 0) + +b.dataset.d);
+        return updSum();
+      }
+      case 'do-move': return doMove();
+      case 'mark': return marcar(id);
+      case 'rev-ask': return revAsk(id);
+      case 'rev-do': return revDo(id);
+      case 'cam': return $('#btn-cam').textContent.startsWith('Detener') ? stopCam() : startCam();
+      case 'csv': return exportCSV();
+      case 'backup': return exportBackup();
+      case 'restore-do': {
+        if (pendingRestore) { db = pendingRestore; pendingRestore = null; save(); }
+        closeSheet(); renderStock(); renderCont(); return toast('Respaldo restaurado');
+      }
+    }
+  });
+  document.addEventListener('input', e => {
+    if (e.target.id === 'qty') updSum();
+    if (e.target.id === 'search') renderStock();
+  });
+  document.addEventListener('submit', e => {
+    if (e.target.id === 'pform') { e.preventDefault(); return saveProd(e.target); }
+    if (e.target.id === 'manual') {
+      e.preventDefault();
+      const v = $('#code-input').value.trim();
+      if (v) onCode(v, true);
+    }
+  });
+  $('#file').addEventListener('change', async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try {
+      const d = JSON.parse(await f.text());
+      if (!d || !Array.isArray(d.products) || !Array.isArray(d.movs)) throw new Error('formato');
+      askRestore(d);
+    } catch (err) { toast('Ese archivo no es un respaldo de Inventario'); }
+  });
+
+  if (!window.ZXing) $('#cam-msg').textContent = 'No cargó el lector de códigos (sin internet). Escribe el número abajo.';
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+  renderStock();
+  // Expuesto solo para pruebas en consola.
+  window.inventario = { get db() { return db; }, reset() { localStorage.removeItem(KEY); db = load(); } };
+})();
+</script>
+</body>
+</html>
