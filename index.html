@@ -18,6 +18,7 @@
   body { min-height:100dvh; padding-bottom:calc(72px + env(safe-area-inset-bottom)); }
   h1 { font-size:20px; margin:0; } h2 { font-size:20px; margin:4px 0 8px; } h3 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--mute); margin:18px 0 6px; }
   .top { position:sticky; top:0; z-index:5; display:flex; justify-content:space-between; align-items:center; padding:calc(12px + env(safe-area-inset-top)) 16px 12px; background:rgba(5,5,5,.94); backdrop-filter:blur(8px); border-bottom:2px solid var(--acc); }
+  .ico { display:inline-block; width:1.4em; text-align:center; margin-right:4px; }
   .logo { height:30px; width:auto; display:block; }
   .brandrow { display:flex; align-items:center; gap:10px; }
   .brandrow h1 { font-weight:800; letter-spacing:.02em; text-transform:uppercase; font-size:17px; }
@@ -115,6 +116,10 @@
       <input id="search" placeholder="Buscar producto o código" autocomplete="off">
       <button class="primary" data-act="new">+ Nuevo</button>
     </div>
+    <div class="row">
+      <button data-act="demo-load">Cargar datos de prueba</button>
+      <button class="danger" data-act="demo-ask">Borrar datos de prueba</button>
+    </div>
     <div id="stock-list"></div>
   </section>
 
@@ -149,6 +154,18 @@
   const CATS = ['Bebida', 'Comida', 'Merch', 'Otro'];
   const TIPO = { venta: 'Venta', entrada: 'Entrada', ajuste: 'Conteo', anulacion: 'Reversa' };
   const LOW = 3;
+  const ICONOS = ['📦', '💧', '🍺', '🍻', '🥤', '🍹', '🥟', '🧀', '🍟', '🍕', '👕', '🧢', '🎟️', '🍫'];
+  const DEMO = [
+    { name: 'Agua 600 ml', cat: 'Bebida', price: 3000, cost: 1500, barcode: '7702000000011', icono: '💧', stock: 24 },
+    { name: 'Cerveza Poker 330 ml', cat: 'Bebida', price: 5000, cost: 2800, barcode: '7702000000028', icono: '🍺', stock: 36 },
+    { name: 'Cerveza Club Colombia', cat: 'Bebida', price: 6000, cost: 3400, barcode: '7702000000035', icono: '🍻', stock: 30 },
+    { name: 'Gaseosa 350 ml', cat: 'Bebida', price: 4000, cost: 2000, barcode: '7702000000042', icono: '🥤', stock: 18 },
+    { name: 'Empanada de carne', cat: 'Comida', price: 5000, cost: 2000, barcode: null, icono: '🥟', stock: 20 },
+    { name: 'Empanada de queso', cat: 'Comida', price: 4500, cost: 1800, barcode: null, icono: '🧀', stock: 15 },
+    { name: 'Papas fritas', cat: 'Comida', price: 6000, cost: 2500, barcode: null, icono: '🍟', stock: 10 },
+    { name: 'Camiseta El Seteo', cat: 'Merch', price: 60000, cost: 25000, barcode: null, icono: '👕', stock: 12 },
+    { name: 'Gorra El Seteo', cat: 'Merch', price: 35000, cost: 15000, barcode: null, icono: '🧢', stock: 8 },
+  ];
   const MONEY = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -167,6 +184,7 @@
   }
   let db = load();
   function save() { localStorage.setItem(KEY, JSON.stringify(db)); }
+  function ico(p) { return p && p.icono ? p.icono : '📦'; }
   function prod(id) { return db.products.find(p => p.id === id); }
   function byCode(code) { return db.products.find(p => p.barcode && p.barcode === code); }
   function stockOf(pid) { return db.movs.filter(m => m.pid === pid).reduce((s, m) => s + m.delta, 0); }
@@ -213,7 +231,7 @@
       if (p.category !== cat) { cat = p.category; html += `<h3>${esc(cat)}</h3>`; }
       const s = stockOf(p.id);
       html += `<button class="item" data-act="open" data-id="${p.id}">
-        <span class="item-name">${esc(p.name)}</span>
+        <span class="item-name"><span class="ico">${ico(p)}</span>${esc(p.name)}</span>
         <span class="item-meta">${MONEY.format(p.price)} · ${p.barcode ? '<small>' + esc(p.barcode) + '</small>' : 'sin código'}</span>
         <span class="stock ${s <= 0 ? 'zero' : s <= LOW ? 'low' : ''}">${s}</span></button>`;
     }
@@ -241,7 +259,7 @@
         ? `<button data-act="mark" data-id="${m.id}">${m.marcada ? 'Quitar marca' : 'Marcar error'}</button><button class="danger" data-act="rev-ask" data-id="${m.id}">Revertir</button>`
         : '';
       return `<div class="led ${rev ? 'rev' : ''}">
-        <div class="led-top"><span>${fmtDate(m.ts)}</span><b class="nm">${esc(p ? p.name : '(producto borrado)')}</b></div>
+        <div class="led-top"><span>${fmtDate(m.ts)}</span><b class="nm"><span class="ico">${ico(p)}</span>${esc(p ? p.name : '(producto borrado)')}</b></div>
         <div class="led-mid">${TIPO[m.tipo]} · ${m.delta > 0 ? '+' : ''}${m.delta} u. · <b>${MONEY.format(m.monto)}</b>${badges}${m.nota ? '<br><small class="meta">' + esc(m.nota) + '</small>' : ''}</div>
         ${actions ? `<div class="led-act">${actions}</div>` : ''}
       </div>`;
@@ -258,7 +276,7 @@
     const p = prod(id); if (!p) return closeSheet();
     const s = stockOf(p.id);
     openSheet(`
-      <div class="sh-head"><span class="cat">${esc(p.category)}</span><h2>${esc(p.name)}</h2>
+      <div class="sh-head"><span class="cat">${esc(p.category)}</span><h2><span class="ico">${ico(p)}</span>${esc(p.name)}</h2>
       <p class="meta">${MONEY.format(p.price)} c/u · ${p.barcode ? 'Código ' + esc(p.barcode) : 'Sin código de barras'}</p></div>
       <div class="bignum ${s <= 0 ? 'zero' : s <= LOW ? 'low' : ''}"><span>${s}</span><small>en stock</small></div>
       <div class="grid2">
@@ -339,7 +357,7 @@
   }
 
   function fProd(id, prefillBarcode) {
-    const p = id ? prod(id) : { name: '', category: 'Bebida', price: '', cost: '', barcode: prefillBarcode || '' };
+    const p = id ? prod(id) : { name: '', category: 'Bebida', price: '', cost: '', barcode: prefillBarcode || '', icono: '📦' };
     if (id && !p) return closeSheet();
     const isNew = !id;
     openSheet(`
@@ -347,6 +365,7 @@
       ${isNew && prefillBarcode ? `<p class="meta">Código nuevo: <b>${esc(prefillBarcode)}</b></p>` : ''}
       <form id="pform" class="form" data-id="${id || ''}">
         <label>Nombre<input name="name" required value="${esc(p.name)}" placeholder="Ej: Agua 600 ml"></label>
+        <label>Icono<select name="icono">${ICONOS.map(c => `<option ${c === ico(p) ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
         <label>Categoría<select name="category">${CATS.map(c => `<option ${c === p.category ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
         <label>Precio de venta (COP)<input name="price" inputmode="numeric" value="${p.price ?? ''}" placeholder="3000"></label>
         <label>Costo, opcional (COP)<input name="cost" inputmode="numeric" value="${p.cost ?? ''}"></label>
@@ -367,15 +386,16 @@
     const cost = parseMoney(fd.get('cost')) ?? 0;
     const barcode = String(fd.get('barcode') || '').replace(/\s/g, '');
     const category = String(fd.get('category') || 'Otro');
+    const icono = String(fd.get('icono') || '📦');
     if (!name) return toast('Ponle nombre al producto');
     if (price === null) return toast('Revisa el precio de venta');
     if (barcode && db.products.some(p => p.barcode === barcode && p.id !== id)) return toast('Ese código ya es de otro producto');
     if (id) {
-      const p = prod(id); Object.assign(p, { name, category, price, cost, barcode: barcode || null });
+      const p = prod(id); Object.assign(p, { name, category, price, cost, barcode: barcode || null, icono });
       save(); toast('Producto actualizado'); return openProd(id);
     }
     const stock = parseMoney(fd.get('stock')) ?? 0;
-    const p = { id: uid(), name, category, price, cost, barcode: barcode || null, creado: Date.now() };
+    const p = { id: uid(), name, category, price, cost, barcode: barcode || null, icono, creado: Date.now() };
     db.products.push(p);
     if (stock > 0) addMov({ pid: p.id, tipo: 'entrada', qty: stock, delta: stock, monto: 0, nota: 'Inventario inicial' });
     save(); toast('Producto creado'); openProd(p.id); renderStock();
@@ -469,6 +489,39 @@
       </div>`);
   }
 
+  // ---------- Datos de prueba ----------
+  // Se marcan con demo:true y su movimiento de entrada dice "Dato de prueba".
+  // Borrarlos quita solo esos productos y los movimientos de esos productos.
+  function loadDemo() {
+    if (db.products.some(p => p.demo)) return toast('Los datos de prueba ya están cargados');
+    for (const d of DEMO) {
+      const p = { id: uid(), name: d.name, category: d.cat, price: d.price, cost: d.cost, barcode: d.barcode, icono: d.icono, demo: true, creado: Date.now() };
+      db.products.push(p);
+      addMov({ pid: p.id, tipo: 'entrada', qty: d.stock, delta: d.stock, monto: 0, nota: 'Dato de prueba' });
+    }
+    save(); renderStock(); toast('Datos de prueba cargados');
+  }
+  function askClearDemo() {
+    const ids = new Set(db.products.filter(p => p.demo).map(p => p.id));
+    if (!ids.size) return toast('No hay datos de prueba');
+    const movs = db.movs.filter(m => ids.has(m.pid)).length;
+    const ventas = db.movs.filter(m => ids.has(m.pid) && m.tipo === 'venta').length;
+    openSheet(`
+      <h2>Borrar datos de prueba</h2>
+      <p>Se quitan ${ids.size} productos de prueba y sus ${movs} movimientos${ventas ? ` (incluye ${ventas} venta(s) de prueba)` : ''}.</p>
+      <p class="meta">Los productos y ventas reales no se tocan.</p>
+      <div class="grid2">
+        <button class="big" data-act="close">Cancelar</button>
+        <button class="big danger" data-act="demo-clear-do">Sí, borrar</button>
+      </div>`);
+  }
+  function clearDemo() {
+    const ids = new Set(db.products.filter(p => p.demo).map(p => p.id));
+    db.products = db.products.filter(p => !p.demo);
+    db.movs = db.movs.filter(m => !ids.has(m.pid));
+    save(); closeSheet(); renderStock(); renderCont(); toast('Datos de prueba borrados');
+  }
+
   // ---------- Eventos ----------
   document.addEventListener('click', e => {
     if (e.target.id === 'modal') return closeSheet(); // tocar el fondo oscuro cierra la hoja
@@ -490,6 +543,9 @@
         return updSum();
       }
       case 'do-move': return doMove();
+      case 'demo-load': return loadDemo();
+      case 'demo-ask': return askClearDemo();
+      case 'demo-clear-do': return clearDemo();
       case 'mark': return marcar(id);
       case 'rev-ask': return revAsk(id);
       case 'rev-do': return revDo(id);
